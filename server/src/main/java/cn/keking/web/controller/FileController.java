@@ -22,10 +22,11 @@ import javax.imageio.ImageIO;
 import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -34,6 +35,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static cn.keking.utils.CaptchaUtil.CAPTCHA_CODE;
 import static cn.keking.utils.CaptchaUtil.CAPTCHA_GENERATE_TIME;
@@ -224,4 +227,67 @@ public class FileController {
         File file = new File(fileDir + demoPath + fileName);
         return file.exists();
     }
+
+    @RequestMapping(value = "/filedownload")
+    public void fileDownload(String url, String fileName, HttpServletRequest request, HttpServletResponse response) throws UnsupportedEncodingException {
+        // 设置响应头控制浏览器以下载的形式打开文件
+        // 文件名url解码
+//        判断是否是服务器文件 服务器文件会携带fullfilename,要读fullfileName 进行编码
+        if(url.contains("&fullfilename=")){
+            String prefix = url.substring(0,url.lastIndexOf("="));
+            String fullfilename = url.substring(url.lastIndexOf("=")+1, url.length());
+            String encodeFullFileName = URLEncoder.encode(fullfilename,"UTF-8");
+            url = prefix + encodeFullFileName;
+        }
+
+        fileName = URLDecoder.decode(fileName, "UTF-8");
+        //文件编码后对空格字符进行特殊处理
+        response.setHeader("Content-Disposition", "attachment; filename=" + java.net.URLEncoder.encode(fileName, "UTF-8").replace("+"," "));
+        HttpURLConnection conn = null;
+        URL fileUrl = null;
+        InputStream inputStream = null;
+        OutputStream outputStream = null;
+        try {
+            Pattern chinesePattern = Pattern.compile("[^\\x00-\\xff]");
+            Matcher matcher = chinesePattern.matcher(url);
+            while (matcher.find()) {
+                url = url.replaceAll(matcher.group(), URLEncoder.encode(matcher.group()));
+            }
+            fileUrl = new URL(url);
+            conn = (HttpURLConnection)fileUrl.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(10 * 1000);
+            inputStream = conn.getInputStream();
+            outputStream = response.getOutputStream();
+            int b;
+            while ((b = inputStream.read()) != -1) {
+                outputStream.write(b);
+            }
+        } catch (Exception e) {
+            logger.error(e+"");
+        }finally {
+            try{
+                if (conn != null) {
+                    conn.disconnect();
+                }
+            }catch (Exception e){
+                logger.error(e+"");
+            }
+            if (inputStream != null) {
+                try {
+                    inputStream.close();
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            }
+            if (outputStream != null) {
+                try {
+                    outputStream.close();
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            }
+        }
+    }
+
 }

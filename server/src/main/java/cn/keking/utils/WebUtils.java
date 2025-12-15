@@ -263,18 +263,31 @@ public class WebUtils {
 
     /**
      * 将 Base64 字符串解码，再解码URL参数, 默认使用 UTF-8
-     * @param source 原始 Base64 字符串
+     * 如果输入不是有效的 Base64 编码，则直接返回原始URL
+     * @param source 原始 Base64 字符串或普通URL
      * @return decoded string
      *
      * aHR0cHM6Ly9maWxlLmtla2luZy5jbi9kZW1vL%2BS4reaWhy5wcHR4 -> https://file.keking.cn/demo/%E4%B8%AD%E6%96%87.pptx -> https://file.keking.cn/demo/中文.pptx
      */
     public static String decodeUrl(String source) {
-        String url = decodeBase64String(source, StandardCharsets.UTF_8);
-        if (! StringUtils.isNotBlank(url)){
-            return null;
+        // 首先检查是否为有效的URL格式
+        if (isValidUrl(source)) {
+            return source;
         }
-
-        return url;
+        
+        // 尝试Base64解码
+        String url = decodeBase64String(source, StandardCharsets.UTF_8);
+        if (StringUtils.isNotBlank(url)) {
+            return url;
+        }
+        
+        // 如果解码失败，检查原始输入是否可能是URL格式
+        // 这里检查是否包含常见的URL协议头
+        if (source.startsWith("http://") || source.startsWith("https://") || source.startsWith("ftp://")) {
+            return source;
+        }
+        
+        return null;
     }
 
     /**
@@ -292,11 +305,7 @@ public class WebUtils {
         try {
             return new String(Base64Utils.decodeFromString(source.replaceAll(" ", "+").replaceAll("\n", "")), charsets);
         } catch (Exception e) {
-            if (e.getMessage().toLowerCase().contains(BASE64_MSG)) {
-                LOGGER.error("url解码异常，接入方法错误未使用BASE64");
-            }else {
-                LOGGER.error("url解码异常，其他错误", e);
-            }
+            // 不记录非Base64编码的错误日志，因为decodeUrl方法会智能检测输入类型
             return null;
         }
     }

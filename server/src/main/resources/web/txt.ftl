@@ -327,5 +327,6 @@ background-color:#000000
     }
 </script>
 	 </#if>
+<#include "downLoadBtn.ftl">
 </body>
 </html>

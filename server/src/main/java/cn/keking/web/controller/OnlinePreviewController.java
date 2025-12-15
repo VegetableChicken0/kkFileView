@@ -6,6 +6,7 @@ import cn.keking.service.FilePreview;
 import cn.keking.service.FilePreviewFactory;
 import cn.keking.service.cache.CacheService;
 import cn.keking.service.impl.OtherFilePreviewImpl;
+import cn.keking.utils.FileUtils;
 import cn.keking.utils.KkFileUtils;
 import cn.keking.utils.WebUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -36,6 +37,7 @@ import java.net.URL;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static cn.keking.service.FilePreview.PICTURE_FILE_PREVIEW_PAGE;
 
@@ -64,17 +66,33 @@ public class OnlinePreviewController {
     }
 
     @GetMapping( "/onlinePreview")
-    public String onlinePreview(String url, Model model, HttpServletRequest req) {
-
+    public String onlinePreview(String url, Integer downloadDisable,String watermarkTxt,String officePreviewType,Model model, HttpServletRequest req) {
+        if(url.contains("lowrisk-appdata") && !url.contains("https")){
+            url = url.replace("http","https");
+        }
         String fileUrl;
         try {
+            // 尝试Base64解码，如果失败则直接使用原始URL
             fileUrl = WebUtils.decodeUrl(url);
+            if (fileUrl == null) {
+                fileUrl = url;
+            }
         } catch (Exception ex) {
-            String errorMsg = String.format(BASE64_DECODE_ERROR_MSG, "url");
-            return otherFilePreview.notSupportedFile(model, errorMsg);
+            // 解码失败，直接使用原始URL
+            fileUrl = url;
         }
         FileAttribute fileAttribute = fileHandlerService.getFileAttribute(fileUrl, req);  //这里不在进行URL 处理了
         model.addAttribute("file", fileAttribute);
+        model.addAttribute("url",url);
+        model.addAttribute("fileUrl",url);
+        model.addAttribute("watermarkTxt", watermarkTxt);
+        if(Objects.nonNull(downloadDisable) && 1 == downloadDisable){
+            model.addAttribute("downloadDisable", "true");
+        }else {
+            model.addAttribute("downloadDisable", "false");
+        }
+        model.addAttribute("officePreviewType", officePreviewType == null?req.getParameter("officePreviewType"):officePreviewType);
+        model.addAttribute("fileName", fileAttribute.getName());
         FilePreview filePreview = previewFactory.get(fileAttribute);
         logger.info("预览文件url：{}，previewType：{}", fileUrl, fileAttribute.getType());
         fileUrl =WebUtils.urlEncoderencode(fileUrl);

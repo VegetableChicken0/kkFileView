@@ -61,5 +61,6 @@
         }
     }
 </script>
+<#include "downLoadBtn.ftl">
 </body>
 </html>

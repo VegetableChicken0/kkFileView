@@ -134,5 +134,6 @@
         document.querySelector('#button-area').style.display = 'none';
     }
 </script>
+<#include "downLoadBtn.ftl">
 </body>
 </html>
